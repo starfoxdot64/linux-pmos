@@ -449,6 +449,7 @@ int rmnet_add_bridge(struct net_device *rmnet_dev,
 		NL_SET_ERR_MSG_MOD(extack,
 				   "slave cannot be another rmnet dev");
 
+	if (rmnet_is_real_dev_registered(slave_dev))
 		return -EBUSY;
 	}
 
