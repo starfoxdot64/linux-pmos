@@ -189,8 +189,7 @@ static u32 gsi_trans_pool_alloc_common(struct gsi_trans_pool *pool, u32 count)
 {
 	u32 offset;
 
-	/* assert(count > 0); */
-	/* assert(count <= pool->max_alloc); */
+	/* count must be at least one and can't exceed the pool's max_alloc */
 
 	/* Allocate from beginning if wrap would occur */
 	if (count > pool->count - pool->free)
@@ -331,11 +330,14 @@ struct gsi_trans *gsi_channel_trans_alloc(struct gsi *gsi, u32 channel_id,
 {
 	struct gsi_channel *channel = &gsi->channel[channel_id];
 	struct gsi_trans_info *trans_info;
+	struct gsi_trans_pool *sg_pool;
 	struct gsi_trans *trans;
 
-	/* assert(tre_count <= gsi_channel_trans_tre_max(gsi, channel_id)); */
-
 	trans_info = &channel->trans_info;
+	sg_pool = &trans_info->sg_pool;
+
+	/* assert(dev, tre_count > 0); */
+	/* assert(dev, tre_count <= sg_pool->max_alloc); */
 
 	/* We reserve the TREs now, but consume them at commit time.
 	 * If there aren't enough available, we're done.
@@ -351,7 +353,7 @@ struct gsi_trans *gsi_channel_trans_alloc(struct gsi *gsi, u32 channel_id,
 	init_completion(&trans->completion);
 
 	/* Allocate the scatterlist and (if requested) info entries. */
-	trans->sgl = gsi_trans_pool_alloc(&trans_info->sg_pool, tre_count);
+	trans->sgl = gsi_trans_pool_alloc(sg_pool, tre_count);
 	sg_init_marker(trans->sgl, tre_count);
 
 	trans->direction = direction;

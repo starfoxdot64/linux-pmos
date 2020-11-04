@@ -658,10 +658,15 @@ static struct ipa_cmd_info *
 ipa_cmd_info_alloc(struct ipa_endpoint *endpoint, u32 tre_count)
 {
 	struct gsi_channel *channel;
+	struct gsi_trans_pool *pool;
 
 	channel = &endpoint->ipa->gsi.channel[endpoint->channel_id];
+	pool = &channel->trans_info.info_pool;
 
-	return gsi_trans_pool_alloc(&channel->trans_info.info_pool, tre_count);
+	/* assert(dev, tre_count > 0); */
+	/* assert(dev, tre_count <= pool->max_alloc); */
+
+	return gsi_trans_pool_alloc(pool, tre_count);
 }
 
 /* Allocate a transaction for the command TX endpoint */
