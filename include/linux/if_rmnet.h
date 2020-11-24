@@ -45,4 +45,28 @@ struct rmnet_map_ul_csum_header {
 #define MAP_CSUM_UL_UDP_FLAG		BIT(14)
 #define MAP_CSUM_UL_ENABLED_FLAG	BIT(15)
 
+/* QMAP v5 checksum offload header */
+struct rmnet_map_v5_csum_header {
+	__be16 flags;
+	__be16 reserved;
+};
+
+/* flags field:
+ *  NEXT_HDR:	1 = another header follows; 0 = last header
+ *  HEADER_TYPE: if NEXT_HDR is 1, next header type
+ *  PRIORITY:	1 = priority processing; 0 = otherwise
+ *  CSUM_VALID: 1 = checksum is valid (RX) or required (TX); 0 = otherwise
+ */
+#define MAP_CSUM_V5_NEXT_HDR_FMASK	GENMASK(0, 0)
+#define MAP_CSUM_V5_HEADER_TYPE_FMASK	GENMASK(7, 1)
+#define MAP_CSUM_V5_PRIORITY_FMASK	GENMASK(13, 13)
+#define MAP_CSUM_V5_CSUM_VALID_FMASK	GENMASK(15, 15)
+
+/* Values for the flags header_type field of struct rmnet_map_v5_csum_header */
+enum rmnet_map_v5_header_type {
+	RMNET_MAP_HEADER_TYPE_UNKNOWN		= 0x0,
+	RMNET_MAP_HEADER_TYPE_COALESCING	= 0x1,
+	RMNET_MAP_HEADER_TYPE_CSUM_OFFLOAD	= 0x2,
+};
+
 #endif /* !(_LINUX_IF_RMNET_H_) */
