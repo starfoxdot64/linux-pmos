@@ -32,13 +32,22 @@ rmnet_map_ipv4_dl_csum_trailer(struct sk_buff *skb,
 			       struct rmnet_map_dl_csum_trailer *csum_trailer,
 			       struct rmnet_priv *priv)
 {
-	__sum16 *csum_field, csum_temp, pseudo_csum, hdr_csum, ip_payload_csum;
+	__sum16 *csum_field, csum_temp, pseudo_csum, ip_payload_csum;
 	u16 csum_value, csum_value_final;
 	struct iphdr *ip4h;
 	void *txporthdr;
 	__be16 addend;
 
-	ip4h = (struct iphdr *)(skb->data);
+	/* Computing the checksum over just the IPv4 header--including its
+	 * checksum field--should yield 0.  If it doesn't, the IP header
+	 * is bad, so return an error and let the IP layer drop it.
+	 */
+	ip4h = (struct iphdr *)skb->data;
+	if (ip_fast_csum(ip4h, ip4h->ihl)) {
+		priv->stats.csum_ip4_header_bad++;
+		return -EINVAL;
+	}
+
 	if ((ntohs(ip4h->frag_off) & IP_MF) ||
 	    ((ntohs(ip4h->frag_off) & IP_OFFSET) > 0)) {
 		priv->stats.csum_fragmented_pkt++;
@@ -46,9 +55,7 @@ rmnet_map_ipv4_dl_csum_trailer(struct sk_buff *skb,
 	}
 
 	txporthdr = skb->data + ip4h->ihl * 4;
-
 	csum_field = rmnet_map_get_csum_field(ip4h->protocol, txporthdr);
-
 	if (!csum_field) {
 		priv->stats.csum_err_invalid_transport++;
 		return -EPROTONOSUPPORT;
@@ -60,10 +67,15 @@ rmnet_map_ipv4_dl_csum_trailer(struct sk_buff *skb,
 		return 0;
 	}
 
+	/* The checksum value in the trailer is computed over the entire IP
+	 * packet, including the IPv4 header and payload.  If we subtract
+	 * from that the checksum for the IPv4 header and add the checksum
+	 * for the "pseudo header," we get the expected transport header
+	 * checksum value.  We have already verified that the IPv4 header
+	 * checksum is 0, so that step can be skipped.
+	 */
 	csum_value = ~ntohs(csum_trailer->csum_value);
-	hdr_csum = ~ip_fast_csum(ip4h, (int)ip4h->ihl);
-	ip_payload_csum = csum16_sub((__force __sum16)csum_value,
-				     (__force __be16)hdr_csum);
+	ip_payload_csum = (__force __sum16)csum_value,
 
 	pseudo_csum = ~csum_tcpudp_magic(ip4h->saddr, ip4h->daddr,
 					 ntohs(ip4h->tot_len) - ip4h->ihl * 4,
