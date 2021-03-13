@@ -48,8 +48,10 @@ rmnet_map_ipv4_dl_csum_trailer(struct sk_buff *skb,
 		return -EINVAL;
 	}
 
-	if ((ntohs(ip4h->frag_off) & IP_MF) ||
-	    ((ntohs(ip4h->frag_off) & IP_OFFSET) > 0)) {
+	/* A fragmented message will have the more fragments flag set, or
+	 * (for the last fragment) a non-zero fragment offset.
+	 */
+	if (ip4h->frag_off & htons(IP_MF | IP_OFFSET)) {
 		priv->stats.csum_fragmented_pkt++;
 		return -EOPNOTSUPP;
 	}
