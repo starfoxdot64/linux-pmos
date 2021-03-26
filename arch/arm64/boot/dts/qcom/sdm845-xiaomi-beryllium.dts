@@ -292,6 +292,7 @@
 
 &ipa {
 	status = "okay";
+	memory-region = <&ipa_fw_mem>;
 };
 
 &pm8998_gpio {
