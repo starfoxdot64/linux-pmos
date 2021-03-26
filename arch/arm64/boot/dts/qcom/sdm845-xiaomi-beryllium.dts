@@ -292,7 +292,6 @@
 
 &ipa {
 	status = "okay";
-	modem-init;
 };
 
 &pm8998_gpio {
