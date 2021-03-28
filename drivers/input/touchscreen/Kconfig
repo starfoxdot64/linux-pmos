@@ -377,7 +377,7 @@ config TOUCHSCREEN_EXC3000
 	  module will be called exc3000.
 
 menuconfig TOUCHSCREEN_FTS
-	bool "Focaltech Touchscreen"
+	tristate "Focaltech Touchscreen"
 	depends on I2C
 	default n
 	help
