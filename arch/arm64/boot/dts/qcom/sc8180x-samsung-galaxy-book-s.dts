@@ -943,13 +943,9 @@
 
 &spmi_bus {
 	pmic@2 {
-		bcl@1d00 {
-			status = "disabled";
-		};
+		status = "disabled";
 	};
 	pmic@a {
-		bcl@1d00 {
-			status = "disabled";
-		};
+		status = "disabled";
 	};
 };
