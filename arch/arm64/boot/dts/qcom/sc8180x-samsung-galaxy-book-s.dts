@@ -29,7 +29,7 @@
 
 	chosen { };
 
-	reserved-memory { // Ignored because of UEFI?
+	reserved-memory {
 		rmtfs_mem: memory@85500000 {
 			compatible = "qcom,rmtfs-mem";
 			reg = <0x0 0x85500000 0x0 0x200000>;
@@ -103,7 +103,7 @@
 };
 
 &apps_rsc {
-	pmc8180-a-rpmh-regulators { // Use constraints from bootloader
+	pmc8180-a-rpmh-regulators {
 		compatible = "qcom,pmc8180-rpmh-regulators";
 		qcom,pmic-id = "a";
 
@@ -215,7 +215,7 @@
 		};
 	};
 
-	pmc8180c-rpmh-regulators { // Use constraints from bootloader
+	pmc8180c-rpmh-regulators {
 		compatible = "qcom,pmc8180c-rpmh-regulators";
 		qcom,pmic-id = "c";
 
@@ -311,7 +311,7 @@
 		};
 	};
 
-	pmc8180-e-rpmh-regulators { // Use constraints from bootloader
+	pmc8180-e-rpmh-regulators {
 		compatible = "qcom,pmc8180-rpmh-regulators";
 		qcom,pmic-id = "e";
 
@@ -628,6 +628,15 @@
 	firmware-name = "qcom/sc8180x/sm-w767/qcmpss8180_nm.mbn";
 };
 
+&spmi_bus {
+	pmic@2 {
+		status = "disabled";
+	};
+	pmic@a {
+		status = "disabled";
+	};
+};
+
 &tlmm {
 	gpio-reserved-ranges = <0 4>, <47 4>, <126 4>;
 
@@ -935,15 +944,4 @@
 
 &ufs_mem_phy {
 	status = "disabled";
-};
-
-/* next things fail */
-
-&spmi_bus {
-	pmic@2 {
-		status = "disabled";
-	};
-	pmic@a {
-		status = "disabled";
-	};
 };
