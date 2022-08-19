@@ -84,22 +84,6 @@
 
 		vin-supply = <&vph_pwr>;
 	};
-
-	/* BOE TE133FHE-TS0 Panel */
-	panel {
-		compatible = "boe,nv133fhm-n61";
-		//no-hpd; ???
-
-		//backlight = <&backlight>; TODO
-
-		ports {
-			port {
-				panel_in: endpoint {
-					remote-endpoint = <&mdss_edp_out>;
-				};
-			};
-		};
-	};
 };
 
 &apps_rsc {
@@ -514,6 +498,24 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&edp_hpd_active>;
 
+	aux-bus {
+		/* BOE TE133FHE-TS0 Panel */
+		panel {
+			compatible = "boe,nv133fhm-n61";
+			//no-hpd; ???
+
+			//backlight = <&backlight>; TODO
+
+			ports {
+				port {
+					panel_in: endpoint {
+						remote-endpoint = <&mdss_edp_out>;
+					};
+				};
+			};
+		};
+	};
+
 	ports {
 		port@1 {
 			reg = <1>;
@@ -904,36 +906,6 @@
 			function = "func1";
 		};
 	};
-};
-
-/* Disable panel for EFI FB */
-
-&mdss {
-	status = "disabled";
-};
-
-&dispcc {
-	status = "disabled";
-};
-
-&mdss_edp {
-	status = "disabled";
-};
-
-&edp_phy {
-	status = "disabled";
-};
-
-&gpu {
-	status = "disabled";
-};
-
-&gmu {
-	status = "disabled";
-};
-
-&gpucc {
-	status = "disabled";
 };
 
 /* UFS logs take half of screen, disable for debugging purposes */
