@@ -502,7 +502,7 @@
 		/* BOE TE133FHE-TS0 Panel */
 		panel {
 			compatible = "boe,nv133fhm-n61";
-			//no-hpd; ???
+			no-hpd;
 
 			//backlight = <&backlight>; TODO
 
