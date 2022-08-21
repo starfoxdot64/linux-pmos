@@ -907,13 +907,3 @@
 		};
 	};
 };
-
-/* UFS logs take half of screen, disable for debugging purposes */
-
-&ufs_mem_hc {
-	status = "disabled";
-};
-
-&ufs_mem_phy {
-	status = "disabled";
-};
