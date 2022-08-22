@@ -627,7 +627,7 @@
 	status = "okay";
 
 	memory-region = <&mpss_mem>;
-	firmware-name = "qcom/sc8180x/sm-w767/qcmpss8180_nm.mbn";
+	firmware-name = "qcom/sc8180x/sm-w767/qcmpss8180_XEF.mbn";
 };
 
 &spmi_bus {
