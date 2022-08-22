@@ -30,6 +30,7 @@
 	chosen { };
 
 	reserved-memory {
+		/* Note: rmtfs region in ACPI/Windows starts from 0x85d00000 */
 		rmtfs_mem: memory@85500000 {
 			compatible = "qcom,rmtfs-mem";
 			reg = <0x0 0x85500000 0x0 0x200000>;
@@ -44,13 +45,13 @@
 			no-map;
 		};
 
-		mpss_mem: memory@8d800000 {
-			reg = <0x0 0x8d800000 0x0 0x3000000>;
+		adsp_mem: memory@8be00000 {
+			reg = <0x0 0x8be00000 0x0 0x2000000>;
 			no-map;
 		};
 
-		adsp_mem: memory@90800000 {
-			reg = <0x0 0x90800000 0x0 0x1c00000>;
+		mpss_mem: memory@8d800000 {
+			reg = <0x0 0x8d800000 0x0 0xa000000>;
 			no-map;
 		};
 
@@ -59,8 +60,8 @@
 			no-map;
 		};
 
-		cdsp_mem: memory@98900000 {
-			reg = <0x0 0x98900000 0x0 0x1400000>;
+		cdsp_mem: memory@96c00000 {
+			reg = <0x0 0x96c00000 0x0 0x800000>;
 			no-map;
 		};
 	};
