@@ -45,8 +45,13 @@
 			no-map;
 		};
 
-		adsp_mem: memory@8be00000 {
-			reg = <0x0 0x8be00000 0x0 0x2000000>;
+		cdsp_mem: memory@8be00000 {
+			reg = <0x0 0x8be00000 0x0 0x800000>;
+			no-map;
+		};
+
+		gpu_mem: memory@8c000000 {
+			reg = <0x0 0x8c000000 0x0 0x2000>;
 			no-map;
 		};
 
@@ -55,13 +60,9 @@
 			no-map;
 		};
 
-		gpu_mem: memory@98715000 {
-			reg = <0x0 0x98715000 0x0 0x2000>;
-			no-map;
-		};
-
-		cdsp_mem: memory@96c00000 {
-			reg = <0x0 0x96c00000 0x0 0x800000>;
+		/* 8bd80000 to 9a500000 */
+		adsp_mem: memory@98000000 {
+			reg = <0x0 0x98000000 0x0 0x2000000>;
 			no-map;
 		};
 	};
