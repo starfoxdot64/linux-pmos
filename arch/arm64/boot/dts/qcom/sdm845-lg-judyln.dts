@@ -61,6 +61,10 @@
 	firmware-name = "qcom/sdm845/judyln/mba.mbn", "qcom/sdm845/judyln/modem.mbn";
 };
 
+&venus {
+	firmware-name = "qcom/sdm845/judyln/venus.mbn";
+};
+
 &tlmm {
 	thinq_key_default: thinq-key-default-state {
 		pins = "gpio89";

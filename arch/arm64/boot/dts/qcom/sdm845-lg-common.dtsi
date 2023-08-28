@@ -543,6 +543,10 @@
 	vdda-pll-supply = <&vdda_usb1_ss_core>;
 };
 
+&venus {
+	status = "okay";
+};
+
 /* PINCTRL - additions to nodes defined in sdm845.dtsi */
 
 &tlmm {
