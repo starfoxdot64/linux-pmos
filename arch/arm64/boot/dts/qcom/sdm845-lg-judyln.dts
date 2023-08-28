@@ -53,6 +53,10 @@
 	};
 };
 
+&ipa {
+	firmware-name = "qcom/sdm845/jydln/ipa_fws.mbn";
+};
+
 &mss_pil {
 	firmware-name = "qcom/sdm845/judyln/mba.mbn", "qcom/sdm845/judyln/modem.mbn";
 };
