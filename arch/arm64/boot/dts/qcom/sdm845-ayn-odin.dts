@@ -437,10 +437,11 @@
 
 		backlight = <&pmi8998_wled>;
 		reset-gpios = <&tlmm 6 GPIO_ACTIVE_LOW>;
+		te-gpios = <&tlmm 10 GPIO_ACTIVE_HIGH>;
 		rotation = <90>;
 
 		pinctrl-names = "default";
-		pinctrl-0 = <&panel_reset_active>;
+		pinctrl-0 = <&panel_reset_active &panel_te_active>;
 
 		port {
 			panel_in: endpoint {
@@ -922,6 +923,13 @@
 		pins = "gpio6";
 		function = "gpio";
 		drive-strength = <16>;
+		bias-disable;
+	};
+
+	panel_te_active: panel-te-active {
+		pins = "gpio10";
+		function = "mdp_vsync";
+		drive-strength = <2>;
 		bias-disable;
 	};
 
