@@ -17,14 +17,11 @@
 struct innolux_td4328 {
 	struct drm_panel panel;
 	struct mipi_dsi_device *dsi;
-	struct regulator_bulk_data *supplies;
+	struct regulator *vddio;
+	struct regulator *vddpos;
+	struct regulator *vddneg;
+	struct gpio_desc *enable_gpio;
 	struct gpio_desc *reset_gpio;
-};
-
-static const struct regulator_bulk_data innolux_td4328_supplies[] = {
-	{ .supply = "vddio" },
-	{ .supply = "vddpos" },
-	{ .supply = "vddneg" },
 };
 
 static inline struct innolux_td4328 *to_innolux_td4328(struct drm_panel *panel)
@@ -87,11 +84,24 @@ static int innolux_td4328_prepare(struct drm_panel *panel)
 	struct device *dev = &ctx->dsi->dev;
 	int ret;
 
-	ret = regulator_bulk_enable(ARRAY_SIZE(innolux_td4328_supplies), ctx->supplies);
-	if (ret < 0) {
-		dev_err(dev, "Failed to enable regulators: %d\n", ret);
+	ret = regulator_enable(ctx->vddio);
+	if (ret)
 		return ret;
-	}
+
+	msleep(20);
+
+	ret = regulator_enable(ctx->vddpos);
+	if (ret)
+		goto disable_vddio;
+
+	ret = regulator_enable(ctx->vddneg);
+	if (ret)
+		goto disable_vddpos;
+
+	msleep(20);
+
+	gpiod_set_value_cansleep(ctx->enable_gpio, 1);
+	msleep(20);
 
 	innolux_td4328_reset(ctx);
 
@@ -99,11 +109,20 @@ static int innolux_td4328_prepare(struct drm_panel *panel)
 	if (ret < 0) {
 		dev_err(dev, "Failed to initialize panel: %d\n", ret);
 		gpiod_set_value_cansleep(ctx->reset_gpio, 1);
-		regulator_bulk_disable(ARRAY_SIZE(innolux_td4328_supplies), ctx->supplies);
-		return ret;
+		gpiod_set_value_cansleep(ctx->enable_gpio, 0);
+		goto disable_vddneg;
 	}
 
 	return 0;
+
+disable_vddneg:
+	regulator_disable(ctx->vddneg);
+disable_vddpos:
+	regulator_disable(ctx->vddpos);
+disable_vddio:
+	regulator_disable(ctx->vddio);
+
+	return ret;
 }
 
 static int innolux_td4328_unprepare(struct drm_panel *panel)
@@ -117,7 +136,10 @@ static int innolux_td4328_unprepare(struct drm_panel *panel)
 		dev_err(dev, "Failed to un-initialize panel: %d\n", ret);
 
 	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
-	regulator_bulk_disable(ARRAY_SIZE(innolux_td4328_supplies), ctx->supplies);
+	gpiod_set_value_cansleep(ctx->enable_gpio, 0);
+	regulator_disable(ctx->vddneg);
+	regulator_disable(ctx->vddpos);
+	regulator_disable(ctx->vddio);
 
 	return 0;
 }
@@ -161,17 +183,30 @@ static int innolux_td4328_probe(struct mipi_dsi_device *dsi)
 	if (IS_ERR(ctx))
 		return PTR_ERR(ctx);
 
-	ret = devm_regulator_bulk_get_const(dev,
-					    ARRAY_SIZE(innolux_td4328_supplies),
-					    innolux_td4328_supplies,
-					    &ctx->supplies);
-	if (ret < 0)
-		return ret;
+	ctx->vddio = devm_regulator_get(dev, "vddio");
+	if (IS_ERR(ctx->vddio))
+		return dev_err_probe(dev, PTR_ERR(ctx->vddio),
+				     "Failed to get vddio regulator\n");
+
+	ctx->vddpos = devm_regulator_get(dev, "vddpos");
+	if (IS_ERR(ctx->vddpos))
+		return dev_err_probe(dev, PTR_ERR(ctx->vddpos),
+				     "Failed to get vddpos regulator\n");
+
+	ctx->vddneg = devm_regulator_get(dev, "vddneg");
+	if (IS_ERR(ctx->vddneg))
+		return dev_err_probe(dev, PTR_ERR(ctx->vddneg),
+				     "Failed to get vddneg regulator\n");
 
 	ctx->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
 	if (IS_ERR(ctx->reset_gpio))
 		return dev_err_probe(dev, PTR_ERR(ctx->reset_gpio),
 				     "Failed to get reset-gpios\n");
+
+	ctx->enable_gpio = devm_gpiod_get(dev, "enable", GPIOD_OUT_LOW);
+	if (IS_ERR(ctx->enable_gpio))
+		return dev_err_probe(dev, PTR_ERR(ctx->enable_gpio),
+				     "Failed to get enable-gpios\n");
 
 	ctx->dsi = dsi;
 	mipi_dsi_set_drvdata(dsi, ctx);
