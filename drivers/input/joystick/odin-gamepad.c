@@ -16,7 +16,7 @@
 #include <linux/iio/consumer.h>
 #include <linux/iio/types.h>
 #include <linux/property.h>
-#include <linux/of_gpio.h>
+#include <linux/of.h>
 #include <linux/delay.h>
 
 #define DRIVER_NAME "odin-gamepad"
