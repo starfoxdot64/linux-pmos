@@ -39,6 +39,13 @@ properties:
   interrupts:
     maxItems: 1
 
+  panel:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description:
+      Reference to the panel connected to the touchscreen. This is used for
+      power sequencing when the controller shares power and/or reset signals
+      with the panel.
+
   reset-gpios:
     maxItems: 1
     description: Active low signal
