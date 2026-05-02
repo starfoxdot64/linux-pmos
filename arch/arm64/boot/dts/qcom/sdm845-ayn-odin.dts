@@ -1121,6 +1121,12 @@
 	monitored-battery = <&battery>;
 };
 
+&pmi8998_vbus {
+	regulator-min-microamp = <500000>;
+	regulator-max-microamp = <1500000>;
+	status = "okay";
+};
+
 &pmi8998_fg {
 	status = "okay";
 	monitored-battery = <&battery>;
@@ -1451,6 +1457,7 @@
 
 &usb_1_dwc3 {
 	dr_mode = "otg";
+	vbus-supply = <&pmi8998_vbus>;
 	usb-role-switch;
 	role-switch-default-mode = "peripheral";
 };
