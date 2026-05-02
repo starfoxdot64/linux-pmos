@@ -55,7 +55,7 @@
 	odin-gamepad {
 		compatible = "odin-gamepad";
 
-		gamepad-name = "Odin Gamepad";
+		gamepad-name = "AYN Odin Gamepad";
 		gamepad-vendor = <0x2020>;
 		gamepad-product = <0x0111>;
 		gamepad-revision = <0x0001>;
