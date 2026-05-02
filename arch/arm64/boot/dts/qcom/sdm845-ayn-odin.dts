@@ -1127,6 +1127,11 @@
 	status = "okay";
 };
 
+&pmi8998_usb_role {
+	role-switch = <&usb_1_dwc3>;
+	status = "okay";
+};
+
 &pmi8998_fg {
 	status = "okay";
 	monitored-battery = <&battery>;
