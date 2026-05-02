@@ -516,8 +516,8 @@ static int gamepad_adc_setup(struct device *dev, struct gamepad *gamepad)
 				if (gamepad->invert_z)
 					adc->invert = true;
 
-				adc->max =  (gamepad->adc_z_range / 2) - 1;
-				adc->min = -(gamepad->adc_z_range / 2);
+				adc->max = (gamepad->adc_z_range / 2) - 1;
+				adc->min = 0;
 				adc->deadzone = gamepad->adc_z_deadzone;
 				break;
 			case ADC_ABS_RZ:
@@ -527,8 +527,8 @@ static int gamepad_adc_setup(struct device *dev, struct gamepad *gamepad)
 				if (gamepad->invert_rz)
 					adc->invert = true;
 
-				adc->max =  (gamepad->adc_rz_range / 2) - 1;
-				adc->min = -(gamepad->adc_rz_range / 2);
+				adc->max = (gamepad->adc_rz_range / 2) - 1;
+				adc->min = 0;
 				adc->deadzone = gamepad->adc_rz_deadzone;
 				break;
 			default:
