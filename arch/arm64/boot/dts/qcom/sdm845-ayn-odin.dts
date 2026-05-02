@@ -64,14 +64,24 @@
 		pinctrl-0 = <&btn_pins &btn_en_active>;
 
 		io-channel-names = "abs_x", "abs_y",
-				 "abs_rx", "abs_ry",
-				 "abs_z", "abs_rz";
-		io-channels = <&pm8998_adc ADC5_GPIO2>,
-					  <&pm8998_adc ADC5_GPIO3>,
-					  <&pm8998_adc ADC5_GPIO5>,
-					  <&pm8998_adc ADC5_GPIO6_DIV3>,
-					  <&pm8998_adc ADC5_GPIO1>,
-					  <&pm8998_adc ADC5_GPIO4>;
+				"abs_rx", "abs_ry",
+				"abs_z", "abs_rz";
+
+		io-channels = <&pm8998_adc ADC5_GPIO3>,
+				<&pm8998_adc ADC5_GPIO2>,
+				<&pm8998_adc ADC5_GPIO5>,
+				<&pm8998_adc ADC5_GPIO6_DIV3>,
+				<&pm8998_adc ADC5_GPIO1>,
+				<&pm8998_adc ADC5_GPIO4>;
+
+		/* sticks */
+		invert-y;
+		invert-rx;
+		invert-ry;
+		
+		/* triggers */
+		invert-z;
+		invert-rz;
 
 		poll-interval = <10>;
 
