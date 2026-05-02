@@ -185,6 +185,24 @@
 		voltage-max-design-microvolt = <4400000>;
 	};
 
+	fan: pwm-fan {
+		compatible = "pwm-fan";
+		#cooling-cells = <2>;
+
+		pwms = <&pmi8998_lpg 1 200000>;
+		fan-supply = <&fan_pwr>;
+		interrupts-extended = <&tlmm 30 IRQ_TYPE_EDGE_RISING>;
+		pulses-per-revolution = <2>;
+
+		pwm-inverted;
+		initial-pwm = <0>;
+		fan-supply-off-on-zero;
+		cooling-levels = <0 80 96 128 160 200 255>;
+
+		pinctrl-names = "default";
+		pinctrl-0 = <&fan_tach_active &pwm_fan_active>;
+	};
+
 	connector {
 		compatible = "hdmi-connector";
 
@@ -210,6 +228,17 @@
 
 		gpio = <&tlmm 13 GPIO_ACTIVE_HIGH>;
 		enable-active-high;
+	};
+
+	fan_pwr: fan-pwr-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "fan_pwr";
+
+		gpio = <&tlmm 44 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+
+		pinctrl-names = "default";
+		pinctrl-0 = <&fan_en_active>;
 	};
 
 	vph_pwr: vph-pwr-regulator {
@@ -514,6 +543,15 @@
 	hdmi-bridge@48 {
 		compatible = "lontium,lt8912b";
 		reg = <0x48>;
+
+		// vdd-supply = <&vreg_s4a_1p8>;
+		// vccmipirx-supply = <&vreg_s4a_1p8>;
+		// vccsysclk-supply = <&vreg_s4a_1p8>;
+		// vcclvdstx-supply = <&vreg_s4a_1p8>;
+		// vcchdmitx-supply = <&vreg_s4a_1p8>;
+		// vcclvdspll-supply = <&vreg_s4a_1p8>;
+		// vcchdmipll-supply = <&vreg_s4a_1p8>;
+
 		reset-gpios = <&tlmm 12 GPIO_ACTIVE_LOW>;
 
 		ports {
@@ -691,6 +729,22 @@
 		bias-pull-up;
 		qcom,drive-strength = <PMIC_GPIO_STRENGTH_NO>;
 	};
+};
+
+&pmi8998_gpios {
+	pwm_fan_active: pwm-fan-active {
+		pins = "gpio5";
+		function = "func1";
+		bias-disable;
+		power-source = <0>;
+		output-high;
+		qcom,drive-strength = <PMIC_GPIO_STRENGTH_LOW>;
+		drive-push-pull;
+	};
+};
+
+&pmi8998_lpg {
+	status = "okay";
 };
 
 &pm8998_resin {
@@ -937,6 +991,21 @@
 			drive-strength = <16>;
 			bias-pull-up;
 		};
+	};
+
+	fan_en_active: fan-en-active {
+		pins = "gpio44";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-down;
+	};
+
+	fan_tach_active: fan-tach-active {
+		pins = "gpio30";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-disable;
+		input-enable;
 	};
 
 	panel_reset_active: panel-reset-active {
