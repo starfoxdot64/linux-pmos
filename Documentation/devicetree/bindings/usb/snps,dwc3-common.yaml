@@ -51,6 +51,13 @@ properties:
       - items:
           pattern: "^usb(2-([0-9]|1[0-4])|3-[0-3])$"
 
+  vbus-supply:
+    description:
+      Reference to the VBUS regulator. Depending on the current mode this is
+      enabled in host mode or disabled in peripheral mode. The regulator is
+      updated if the controller is configured in OTG mode and the status
+      changes between host and peripheral.
+
   snps,usb2-lpm-disable:
     description: Indicate if we don't want to enable USB2 HW LPM for host
       mode.
@@ -429,4 +436,3 @@ required:
 
 additionalProperties: true
 ...
-
