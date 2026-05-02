@@ -23,6 +23,22 @@ properties:
   fan-supply:
     description: Phandle to the regulator that provides power to the fan.
 
+  pwm-inverted:
+    description:
+      The fan speed is inversely proportional to the PWM duty cycle, so lower
+      duty cycles make the fan spin faster.
+
+  initial-pwm:
+    description: Initial PWM duty cycle value used during driver probe.
+    $ref: /schemas/types.yaml#/definitions/uint32
+    maximum: 255
+
+  fan-supply-off-on-zero:
+    description:
+      Disable the fan supply when the requested PWM value is zero. This is
+      needed on hardware where a powered fan with disabled PWM input runs at
+      full speed.
+
   interrupts:
     description:
       This contains an interrupt specifier for each fan tachometer output
