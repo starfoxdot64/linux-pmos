@@ -36,6 +36,14 @@
 			status = "disabled";
 		};
 
+		pmi8998_usb_role: usb-role-switch@1300 {
+			compatible = "qcom,pmi8998-usb-role-switch";
+			reg = <0x1300>;
+			interrupts = <0x2 0x13 0x7 IRQ_TYPE_EDGE_RISING>;
+			interrupt-names = "type-c-change";
+			status = "disabled";
+		};
+
 		pmi8998_gpios: gpio@c000 {
 			compatible = "qcom,pmi8998-gpio", "qcom,spmi-gpio";
 			reg = <0xc000>;
