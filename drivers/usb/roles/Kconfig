@@ -26,4 +26,12 @@ config USB_ROLES_INTEL_XHCI
 	  To compile the driver as a module, choose M here: the module will
 	  be called intel-xhci-usb-role-switch.
 
+config USB_ROLES_QCOM_PMI8998
+	tristate "Qualcomm PMI8998 USB role switch"
+	depends on OF && SPMI
+	help
+	  Driver for PMI8998/SMB2 Type-C role detection glue. It reads the
+	  Type-C status from the USB input block and updates an existing USB
+	  role switch, such as the one provided by DWC3.
+
 endif # USB_ROLE_SWITCH
