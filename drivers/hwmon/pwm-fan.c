@@ -708,7 +708,8 @@ static int pwm_fan_probe(struct platform_device *pdev)
 		return PTR_ERR(hwmon);
 	}
 
-	ctx->pwm_fan_state = ctx->pwm_fan_max_state;
+	if (ctx->pwm_fan_cooling_levels)
+		pwm_fan_update_state(ctx, initial_pwm);
 	if (IS_ENABLED(CONFIG_THERMAL)) {
 		cdev = devm_thermal_of_cooling_device_register(dev,
 			dev->of_node, "pwm-fan", ctx, &pwm_fan_cooling_ops);
