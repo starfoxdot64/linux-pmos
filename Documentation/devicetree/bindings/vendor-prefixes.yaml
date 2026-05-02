@@ -225,6 +225,8 @@ patternProperties:
     description: Axis Communications AB
   "^ayaneo,.*":
     description: Anyun Intelligent Technology (Hong Kong) Co., Ltd
+  "^ayn,.*":
+    description: AYN Technologies
   "^azoteq,.*":
     description: Azoteq (Pty) Ltd
   "^azw,.*":
