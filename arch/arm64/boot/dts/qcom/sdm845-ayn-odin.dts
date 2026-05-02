@@ -89,6 +89,8 @@
 		adc-fuzz = <30>;
 		adc-flat = <30>;
 		adc-deadzone = <200>;
+		adc-z-deadzone = <900>;
+		adc-rz-deadzone = <900>;
 		adc-x-range = <12000>;
 		adc-y-range = <12000>;
 		adc-rx-range = <12000>;
