@@ -29,6 +29,7 @@
 #include <linux/pinctrl/consumer.h>
 #include <linux/pinctrl/devinfo.h>
 #include <linux/reset.h>
+#include <linux/regulator/consumer.h>
 #include <linux/bitfield.h>
 
 #include <linux/usb/ch9.h>
@@ -162,6 +163,26 @@ void dwc3_set_prtcap(struct dwc3 *dwc, u32 mode, bool ignore_susphy)
 }
 EXPORT_SYMBOL_GPL(dwc3_set_prtcap);
 
+static int dwc3_set_vbus(struct dwc3 *dwc, bool enable)
+{
+	int ret;
+
+	if (!dwc->vbus || dwc->vbus_enabled == enable)
+		return 0;
+
+	if (enable)
+		ret = regulator_enable(dwc->vbus);
+	else
+		ret = regulator_disable(dwc->vbus);
+
+	if (ret)
+		return ret;
+
+	dwc->vbus_enabled = enable;
+
+	return 0;
+}
+
 static void __dwc3_set_mode(struct work_struct *work)
 {
 	struct dwc3 *dwc = work_to_dwc(work);
@@ -193,6 +214,7 @@ static void __dwc3_set_mode(struct work_struct *work)
 	switch (dwc->current_dr_role) {
 	case DWC3_GCTL_PRTCAP_HOST:
 		dwc3_host_exit(dwc);
+		dwc3_set_vbus(dwc, false);
 		break;
 	case DWC3_GCTL_PRTCAP_DEVICE:
 		dwc3_gadget_exit(dwc);
@@ -241,9 +263,16 @@ static void __dwc3_set_mode(struct work_struct *work)
 
 	switch (desired_dr_role) {
 	case DWC3_GCTL_PRTCAP_HOST:
+		ret = dwc3_set_vbus(dwc, true);
+		if (ret) {
+			dev_err(dwc->dev, "failed to enable VBUS regulator: %d\n", ret);
+			break;
+		}
+
 		ret = dwc3_host_init(dwc);
 		if (ret) {
 			dev_err(dwc->dev, "failed to initialize host\n");
+			dwc3_set_vbus(dwc, false);
 		} else {
 			if (dwc->usb2_phy)
 				otg_set_vbus(dwc->usb2_phy->otg, true);
@@ -261,6 +290,8 @@ static void __dwc3_set_mode(struct work_struct *work)
 		}
 		break;
 	case DWC3_GCTL_PRTCAP_DEVICE:
+		dwc3_set_vbus(dwc, false);
+
 		dwc3_core_soft_reset(dwc);
 
 		dwc3_event_buffers_setup(dwc);
@@ -1642,6 +1673,10 @@ static int dwc3_core_init_mode(struct dwc3 *dwc)
 	case USB_DR_MODE_HOST:
 		dwc3_set_prtcap(dwc, DWC3_GCTL_PRTCAP_HOST, false);
 
+		ret = dwc3_set_vbus(dwc, true);
+		if (ret)
+			return dev_err_probe(dev, ret, "failed to enable VBUS regulator\n");
+
 		if (dwc->usb2_phy)
 			otg_set_vbus(dwc->usb2_phy->otg, true);
 		for (i = 0; i < dwc->num_usb2_ports; i++)
@@ -1650,8 +1685,10 @@ static int dwc3_core_init_mode(struct dwc3 *dwc)
 			phy_set_mode(dwc->usb3_generic_phy[i], PHY_MODE_USB_HOST);
 
 		ret = dwc3_host_init(dwc);
-		if (ret)
+		if (ret) {
+			dwc3_set_vbus(dwc, false);
 			return dev_err_probe(dev, ret, "failed to initialize host\n");
+		}
 		break;
 	case USB_DR_MODE_OTG:
 		INIT_WORK(&dwc->drd_work, __dwc3_set_mode);
@@ -2255,6 +2292,15 @@ int dwc3_core_probe(const struct dwc3_probe_data *data)
 
 	dwc3_get_software_properties(dwc, &data->properties);
 
+	dwc->vbus = devm_regulator_get_optional(dev, "vbus");
+	if (IS_ERR(dwc->vbus)) {
+		ret = PTR_ERR(dwc->vbus);
+		if (ret == -ENODEV)
+			dwc->vbus = NULL;
+		else
+			return dev_err_probe(dev, ret, "failed to get VBUS regulator\n");
+	}
+
 	dwc->usb_psy = dwc3_get_usb_power_supply(dwc);
 	if (IS_ERR(dwc->usb_psy))
 		return dev_err_probe(dev, PTR_ERR(dwc->usb_psy), "couldn't get usb power supply\n");
@@ -2415,6 +2461,7 @@ void dwc3_core_remove(struct dwc3 *dwc)
 	pm_runtime_get_sync(dwc->dev);
 
 	dwc3_core_exit_mode(dwc);
+	dwc3_set_vbus(dwc, false);
 	dwc3_debugfs_exit(dwc);
 
 	dwc3_core_exit(dwc);

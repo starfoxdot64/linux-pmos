@@ -1223,6 +1223,8 @@ struct dwc3 {
 	struct clk		*pipe_clk;
 
 	struct reset_control	*reset;
+	struct regulator	*vbus;
+	bool			vbus_enabled;
 
 	struct usb_phy		*usb2_phy;
 	struct usb_phy		*usb3_phy;
