@@ -37,6 +37,7 @@ struct adc {
 	int report_type;
 	int max, min;
 	int cal;
+	int deadzone;
 	bool invert;
 };
 
@@ -62,6 +63,7 @@ struct gamepad {
 	int adc_rx_range, adc_ry_range;
 	int adc_z_range, adc_rz_range;
 	int adc_deadzone;
+	int adc_z_deadzone, adc_rz_deadzone;
 	int adc_count;
 
 	struct btn *btns;
@@ -356,9 +358,9 @@ static void gamepad_get(struct input_dev *input)
 			continue;
 		}
 
-		if (gamepad->adc_deadzone) {
-			if ((value < adc->cal + gamepad->adc_deadzone) &&
-			    (value > adc->cal - gamepad->adc_deadzone))
+		if (adc->deadzone) {
+			if ((value < adc->cal + adc->deadzone) &&
+			    (value > adc->cal - adc->deadzone))
 				value = adc->cal;
 		}
 		value = value - adc->cal;
@@ -472,6 +474,7 @@ static int gamepad_adc_setup(struct device *dev, struct gamepad *gamepad)
 
 				adc->max =  (gamepad->adc_x_range / 2) - 1;
 				adc->min = -(gamepad->adc_x_range / 2);
+				adc->deadzone = gamepad->adc_deadzone;
 			break;
 			case ADC_ABS_Y:
 				adc->channel =
@@ -482,6 +485,7 @@ static int gamepad_adc_setup(struct device *dev, struct gamepad *gamepad)
 
 				adc->max =  (gamepad->adc_y_range / 2) - 1;
 				adc->min = -(gamepad->adc_y_range / 2);
+				adc->deadzone = gamepad->adc_deadzone;
 				break;
 			case ADC_ABS_RX:
 				adc->channel =
@@ -492,6 +496,7 @@ static int gamepad_adc_setup(struct device *dev, struct gamepad *gamepad)
 
 				adc->max =  (gamepad->adc_rx_range / 2) - 1;
 				adc->min = -(gamepad->adc_rx_range / 2);
+				adc->deadzone = gamepad->adc_deadzone;
 			break;
 			case ADC_ABS_RY:
 				adc->channel =
@@ -502,6 +507,7 @@ static int gamepad_adc_setup(struct device *dev, struct gamepad *gamepad)
 
 				adc->max =  (gamepad->adc_ry_range / 2) - 1;
 				adc->min = -(gamepad->adc_ry_range / 2);
+				adc->deadzone = gamepad->adc_deadzone;
 				break;
 			case ADC_ABS_Z:
 				adc->channel =
@@ -512,6 +518,7 @@ static int gamepad_adc_setup(struct device *dev, struct gamepad *gamepad)
 
 				adc->max =  (gamepad->adc_z_range / 2) - 1;
 				adc->min = -(gamepad->adc_z_range / 2);
+				adc->deadzone = gamepad->adc_z_deadzone;
 				break;
 			case ADC_ABS_RZ:
 				adc->channel =
@@ -522,6 +529,7 @@ static int gamepad_adc_setup(struct device *dev, struct gamepad *gamepad)
 
 				adc->max =  (gamepad->adc_rz_range / 2) - 1;
 				adc->min = -(gamepad->adc_rz_range / 2);
+				adc->deadzone = gamepad->adc_rz_deadzone;
 				break;
 			default:
 				break;
@@ -635,7 +643,7 @@ static int gamepad_input_setup(struct device *dev, struct gamepad *gamepad)
 			" fuzz = %d, flat = %d, deadzone = %d\n",
 			__func__, adc->min, adc->max,
 			gamepad->adc_fuzz, gamepad->adc_flat,
-			gamepad->adc_deadzone);
+			adc->deadzone);
 	}
 
 	__set_bit(EV_KEY, input->evbit);
@@ -686,6 +694,14 @@ static void gamepad_setup_value(struct device *dev, struct gamepad *gamepad)
 	else
 		device_property_read_u32(dev, "adc-deadzone",
 					&gamepad->adc_deadzone);
+
+	gamepad->adc_z_deadzone = gamepad->adc_deadzone;
+	device_property_read_u32(dev, "adc-z-deadzone",
+				&gamepad->adc_z_deadzone);
+
+	gamepad->adc_rz_deadzone = gamepad->adc_deadzone;
+	device_property_read_u32(dev, "adc-rz-deadzone",
+				&gamepad->adc_rz_deadzone);
 
 	if (g_adc_x_range)
 		gamepad->adc_x_range = g_adc_x_range;
