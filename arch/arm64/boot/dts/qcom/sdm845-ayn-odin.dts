@@ -227,6 +227,18 @@
 			label = "btn_gpio15";
 			linux,code = <BTN_MODE>;
 		};
+
+		btn_gpio16 {
+			gpios = <&tlmm 24 GPIO_ACTIVE_LOW>;
+			label = "btn_gpio16";
+			linux,code = <BTN_GRIPR>;
+		};
+
+		btn_gpio17 {
+			gpios = <&tlmm 116 GPIO_ACTIVE_LOW>;
+			label = "btn_gpio17";
+			linux,code = <BTN_GRIPL>;
+		};
 	};
 
 	battery: battery {
@@ -1345,7 +1357,8 @@
 			pins =	"gpio96", "gpio95", "gpio41", "gpio92",
 				"gpio26", "gpio91", "gpio0", "gpio3",
 				"gpio40", "gpio22", "gpio124", "gpio128",
-				"gpio52", "gpio122", "gpio49";
+				"gpio52", "gpio122", "gpio49", "gpio24",
+				"gpio116";
 			function = "gpio";
 			drive-strength = <16>;
 			bias-pull-up;
