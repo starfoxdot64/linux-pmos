@@ -92,151 +92,219 @@
 		};
 	};
 
-	odin-gamepad {
-		compatible = "odin-gamepad";
+	/* HACK: Convert IIO_CHAN_INFO_PROCESSED into IIO_CHAN_INFO_RAW using voltage-divider */
+	gamepad_adc_x: voltage-divider-gamepad-x {
+		compatible = "voltage-divider";
+		#io-channel-cells = <1>;
+		io-channels = <&pm8998_adc ADC5_GPIO3>;
+		output-ohms = <1>;
+		full-ohms = <1>;
+	};
 
-		gamepad-name = "AYN Odin Gamepad";
-		gamepad-vendor = <0x2020>;
-		gamepad-product = <0x0111>;
-		gamepad-revision = <0x0001>;
+	gamepad_adc_y: voltage-divider-gamepad-y {
+		compatible = "voltage-divider";
+		#io-channel-cells = <1>;
+		io-channels = <&pm8998_adc ADC5_GPIO2>;
+		output-ohms = <1>;
+		full-ohms = <1>;
+	};
+
+	gamepad_adc_rx: voltage-divider-gamepad-rx {
+		compatible = "voltage-divider";
+		#io-channel-cells = <1>;
+		io-channels = <&pm8998_adc ADC5_GPIO5>;
+		output-ohms = <1>;
+		full-ohms = <1>;
+	};
+
+	gamepad_adc_ry: voltage-divider-gamepad-ry {
+		compatible = "voltage-divider";
+		#io-channel-cells = <1>;
+		io-channels = <&pm8998_adc ADC5_GPIO6_DIV3>;
+		output-ohms = <1>;
+		full-ohms = <1>;
+	};
+
+	gamepad_adc_z: voltage-divider-gamepad-z {
+		compatible = "voltage-divider";
+		#io-channel-cells = <1>;
+		io-channels = <&pm8998_adc ADC5_GPIO1>;
+		output-ohms = <1>;
+		full-ohms = <1>;
+	};
+
+	gamepad_adc_rz: voltage-divider-gamepad-rz {
+		compatible = "voltage-divider";
+		#io-channel-cells = <1>;
+		io-channels = <&pm8998_adc ADC5_GPIO4>;
+		output-ohms = <1>;
+		full-ohms = <1>;
+	};
+
+	adc-joystick {
+		compatible = "adc-joystick";
+		io-channels = <&gamepad_adc_x 0>, <&gamepad_adc_y 0>,
+			      <&gamepad_adc_rx 0>, <&gamepad_adc_ry 0>,
+			      <&gamepad_adc_z 0>, <&gamepad_adc_rz 0>;
+		poll-interval = <10>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		axis@0 {
+			reg = <0>;
+			linux,code = <ABS_X>;
+			abs-range = <0 1875000>;
+			abs-fuzz = <3000>;
+			abs-flat = <20000>;
+		};
+
+		axis@1 {
+			reg = <1>;
+			linux,code = <ABS_Y>;
+			abs-range = <1875000 0>;
+			abs-fuzz = <3000>;
+			abs-flat = <20000>;
+		};
+
+		axis@2 {
+			reg = <2>;
+			linux,code = <ABS_RX>;
+			abs-range = <1875000 0>;
+			abs-fuzz = <3000>;
+			abs-flat = <20000>;
+		};
+
+		axis@3 {
+			reg = <3>;
+			linux,code = <ABS_RY>;
+			abs-range = <5625000 0>;
+			abs-fuzz = <3000>;
+			abs-flat = <20000>;
+		};
+
+		axis@4 {
+			reg = <4>;
+			linux,code = <ABS_Z>;
+			abs-range = <1875000 0>;
+			abs-fuzz = <3000>;
+			abs-flat = <90000>;
+		};
+
+		axis@5 {
+			reg = <5>;
+			linux,code = <ABS_RZ>;
+			abs-range = <1875000 0>;
+			abs-fuzz = <3000>;
+			abs-flat = <90000>;
+		};
+	};
+
+	gpio-keys-gamepad {
+		compatible = "gpio-keys";
+		label = "AYN Odin Gamepad Buttons";
 
 		pinctrl-names = "default";
 		pinctrl-0 = <&btn_pins &btn_en_active>;
 
-		io-channel-names = "abs_x", "abs_y",
-				"abs_rx", "abs_ry",
-				"abs_z", "abs_rz";
-
-		io-channels = <&pm8998_adc ADC5_GPIO3>,
-				<&pm8998_adc ADC5_GPIO2>,
-				<&pm8998_adc ADC5_GPIO5>,
-				<&pm8998_adc ADC5_GPIO6_DIV3>,
-				<&pm8998_adc ADC5_GPIO1>,
-				<&pm8998_adc ADC5_GPIO4>;
-
-		/* sticks */
-		invert-y;
-		invert-rx;
-		invert-ry;
-		
-		/* triggers */
-		invert-z;
-		invert-rz;
-
-		poll-interval = <10>;
-
-		adc-count = <6>;
-		adc-fuzz = <30>;
-		adc-flat = <30>;
-		adc-deadzone = <200>;
-		adc-z-deadzone = <900>;
-		adc-rz-deadzone = <900>;
-		adc-x-range = <12000>;
-		adc-y-range = <12000>;
-		adc-rx-range = <12000>;
-		adc-ry-range = <12000>;
-		adc-z-range = <12000>;
-		adc-rz-range = <12000>;
-
-		btn_gpio01 {
+		button-east {
 			gpios = <&tlmm 96 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio01";
+			label = "East";
 			linux,code = <BTN_EAST>;
 		};
 
-		btn_gpio02 {
+		button-south {
 			gpios = <&tlmm 95 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio02";
+			label = "South";
 			linux,code = <BTN_SOUTH>;
 		};
 
-		btn_gpio03 {
+		button-west {
 			gpios = <&tlmm 41 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio03";
+			label = "West";
 			linux,code = <BTN_WEST>;
 		};
 
-		btn_gpio04 {
+		button-north {
 			gpios = <&tlmm 92 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio04";
+			label = "North";
 			linux,code = <BTN_NORTH>;
 		};
 
-		btn_gpio05 {
+		button-left-shoulder {
 			gpios = <&tlmm 26 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio05";
+			label = "Left Shoulder";
 			linux,code = <BTN_TL>;
 		};
 
-		btn_gpio06 {
+		button-right-shoulder {
 			gpios = <&tlmm 91 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio06";
+			label = "Right Shoulder";
 			linux,code = <BTN_TR>;
 		};
 
-		btn_gpio07 {
+		button-select {
 			gpios = <&tlmm 0 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio07";
+			label = "Select";
 			linux,code = <BTN_SELECT>;
 		};
 
-		btn_gpio08 {
+		button-start {
 			gpios = <&tlmm 3 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio08";
+			label = "Start";
 			linux,code = <BTN_START>;
 		};
 
-		btn_gpio09 {
+		button-left-stick {
 			gpios = <&tlmm 40 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio09";
+			label = "Left Stick";
 			linux,code = <BTN_THUMBL>;
 		};
 
-		btn_gpio10 {
+		button-right-stick {
 			gpios = <&tlmm 22 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio10";
+			label = "Right Stick";
 			linux,code = <BTN_THUMBR>;
 		};
 
-		btn_gpio11 {
+		button-dpad-up {
 			gpios = <&tlmm 124 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio11";
+			label = "D-pad Up";
 			linux,code = <BTN_DPAD_UP>;
 		};
 
-		btn_gpio12 {
+		button-dpad-down {
 			gpios = <&tlmm 128 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio12";
+			label = "D-pad Down";
 			linux,code = <BTN_DPAD_DOWN>;
 		};
 
-		btn_gpio13 {
+		button-dpad-left {
 			gpios = <&tlmm 52 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio13";
+			label = "D-pad Left";
 			linux,code = <BTN_DPAD_LEFT>;
 		};
 
-		btn_gpio14 {
+		button-dpad-right {
 			gpios = <&tlmm 122 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio14";
+			label = "D-pad Right";
 			linux,code = <BTN_DPAD_RIGHT>;
 		};
 
-		btn_gpio15 {
+		button-mode {
 			gpios = <&tlmm 49 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio15";
+			label = "Mode";
 			linux,code = <BTN_MODE>;
 		};
 
-		btn_gpio16 {
+		button-right-paddle {
 			gpios = <&tlmm 24 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio16";
+			label = "Right Paddle";
 			linux,code = <BTN_GRIPR>;
 		};
 
-		btn_gpio17 {
+		button-left-paddle {
 			gpios = <&tlmm 116 GPIO_ACTIVE_LOW>;
-			label = "btn_gpio17";
+			label = "Left Paddle";
 			linux,code = <BTN_GRIPL>;
 		};
 	};
@@ -954,7 +1022,8 @@
 &spi0 {
 	/*
 	 * TODO
-	 * [   16.605399] sdm845-pinctrl 3400000.pinctrl: pin GPIO_0 already requested by odin-gamepad; cannot claim for 880000.spi
+	 * GPIO_0 is used by the gamepad's Select button, so it cannot be
+	 * claimed by this SPI controller.
 	 */
 	status = "disabled";
 	cs-gpios = <&tlmm 3 GPIO_ACTIVE_LOW>;
@@ -1361,6 +1430,7 @@
 				"gpio116";
 			function = "gpio";
 			drive-strength = <16>;
+			input-enable;
 			bias-pull-up;
 		};
 	};
