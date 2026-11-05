@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// Copyright (c) 2026 FIXME
-// Generated with linux-mdss-dsi-panel-driver-generator from vendor device tree:
-//   Copyright (c) 2013, The Linux Foundation. All rights reserved. (FIXME)
+// Copyright (c) Anton Bambura <jenneron@protonmail.com>
 
 #include <linux/delay.h>
 #include <linux/gpio/consumer.h>
@@ -15,14 +13,24 @@
 #include <drm/drm_panel.h>
 #include <drm/drm_probe_helper.h>
 
-#define TD4328_C2_SIZE 24
+struct synaptics_td4328;
+
+struct synaptics_td4328_panel_desc {
+	const struct drm_display_mode *mode;
+	unsigned long mode_flags;
+	int (*get_resources)(struct synaptics_td4328 *ctx);
+	int (*power_on)(struct synaptics_td4328 *ctx);
+	void (*power_off)(struct synaptics_td4328 *ctx);
+	void (*reset)(struct synaptics_td4328 *ctx);
+	void (*init_sequence)(struct mipi_dsi_multi_context *dsi_ctx);
+	void (*off_sequence)(struct mipi_dsi_multi_context *dsi_ctx);
+};
 
 struct synaptics_td4328 {
 	struct drm_panel panel;
 	struct mipi_dsi_device *dsi;
-	struct regulator *vddio;
-	struct regulator *vddpos;
-	struct regulator *vddneg;
+	const struct synaptics_td4328_panel_desc *desc;
+	struct regulator_bulk_data supplies[3];
 	struct gpio_desc *enable_gpio;
 	struct gpio_desc *reset_gpio;
 	enum drm_panel_orientation orientation;
@@ -33,7 +41,7 @@ static inline struct synaptics_td4328 *to_synaptics_td4328(struct drm_panel *pan
 	return container_of_const(panel, struct synaptics_td4328, panel);
 }
 
-static void synaptics_td4328_reset(struct synaptics_td4328 *ctx)
+static void odin_m0_reset(struct synaptics_td4328 *ctx)
 {
 	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
 	usleep_range(10000, 11000);
@@ -49,19 +57,7 @@ static int synaptics_td4328_on(struct synaptics_td4328 *ctx)
 
 	ctx->dsi->mode_flags |= MIPI_DSI_MODE_LPM;
 
-	mipi_dsi_generic_write_seq_multi(&dsi_ctx, 0xb0, 0x00);
-	mipi_dsi_generic_write_multi(&dsi_ctx,
-				     of_device_get_match_data(&ctx->dsi->dev),
-				     TD4328_C2_SIZE);
-	mipi_dsi_generic_write_seq_multi(&dsi_ctx, 0xd6, 0x01);
-	mipi_dsi_generic_write_seq_multi(&dsi_ctx, 0xb0, 0x03);
-	mipi_dsi_dcs_set_column_address_multi(&dsi_ctx, 0x0000, 0x0437);
-	mipi_dsi_dcs_set_page_address_multi(&dsi_ctx, 0x0000, 0x077f);
-	mipi_dsi_dcs_set_tear_on_multi(&dsi_ctx, MIPI_DSI_DCS_TEAR_MODE_VBLANK);
-	mipi_dsi_dcs_exit_sleep_mode_multi(&dsi_ctx);
-	mipi_dsi_msleep(&dsi_ctx, 150);
-	mipi_dsi_dcs_set_display_on_multi(&dsi_ctx);
-	mipi_dsi_msleep(&dsi_ctx, 50);
+	ctx->desc->init_sequence(&dsi_ctx);
 
 	return dsi_ctx.accum_err;
 }
@@ -72,12 +68,32 @@ static int synaptics_td4328_off(struct synaptics_td4328 *ctx)
 
 	ctx->dsi->mode_flags &= ~MIPI_DSI_MODE_LPM;
 
-	mipi_dsi_dcs_set_display_off_multi(&dsi_ctx);
-	mipi_dsi_usleep_range(&dsi_ctx, 5000, 6000);
-	mipi_dsi_dcs_enter_sleep_mode_multi(&dsi_ctx);
-	mipi_dsi_msleep(&dsi_ctx, 83);
+	ctx->desc->off_sequence(&dsi_ctx);
 
 	return dsi_ctx.accum_err;
+}
+
+static int odin_m0_power_on(struct synaptics_td4328 *ctx)
+{
+	int ret;
+
+	ret = regulator_bulk_enable(ARRAY_SIZE(ctx->supplies), ctx->supplies);
+	if (ret)
+		return ret;
+
+	msleep(20);
+
+	gpiod_set_value_cansleep(ctx->enable_gpio, 1);
+	msleep(20);
+
+	return 0;
+}
+
+static void odin_m0_power_off(struct synaptics_td4328 *ctx)
+{
+	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
+	gpiod_set_value_cansleep(ctx->enable_gpio, 0);
+	regulator_bulk_disable(ARRAY_SIZE(ctx->supplies), ctx->supplies);
 }
 
 static int synaptics_td4328_prepare(struct drm_panel *panel)
@@ -86,45 +102,20 @@ static int synaptics_td4328_prepare(struct drm_panel *panel)
 	struct device *dev = &ctx->dsi->dev;
 	int ret;
 
-	ret = regulator_enable(ctx->vddio);
+	ret = ctx->desc->power_on(ctx);
 	if (ret)
 		return ret;
 
-	msleep(20);
-
-	ret = regulator_enable(ctx->vddpos);
-	if (ret)
-		goto disable_vddio;
-
-	ret = regulator_enable(ctx->vddneg);
-	if (ret)
-		goto disable_vddpos;
-
-	msleep(20);
-
-	gpiod_set_value_cansleep(ctx->enable_gpio, 1);
-	msleep(20);
-
-	synaptics_td4328_reset(ctx);
+	ctx->desc->reset(ctx);
 
 	ret = synaptics_td4328_on(ctx);
 	if (ret < 0) {
 		dev_err(dev, "Failed to initialize panel: %d\n", ret);
-		gpiod_set_value_cansleep(ctx->reset_gpio, 1);
-		gpiod_set_value_cansleep(ctx->enable_gpio, 0);
-		goto disable_vddneg;
+		ctx->desc->power_off(ctx);
+		return ret;
 	}
 
 	return 0;
-
-disable_vddneg:
-	regulator_disable(ctx->vddneg);
-disable_vddpos:
-	regulator_disable(ctx->vddpos);
-disable_vddio:
-	regulator_disable(ctx->vddio);
-
-	return ret;
 }
 
 static int synaptics_td4328_unprepare(struct drm_panel *panel)
@@ -137,16 +128,12 @@ static int synaptics_td4328_unprepare(struct drm_panel *panel)
 	if (ret < 0)
 		dev_err(dev, "Failed to un-initialize panel: %d\n", ret);
 
-	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
-	gpiod_set_value_cansleep(ctx->enable_gpio, 0);
-	regulator_disable(ctx->vddneg);
-	regulator_disable(ctx->vddpos);
-	regulator_disable(ctx->vddio);
+	ctx->desc->power_off(ctx);
 
 	return 0;
 }
 
-static const struct drm_display_mode synaptics_td4328_mode = {
+static const struct drm_display_mode odin_m0_mode = {
 	.clock = (1080 + 60 + 10 + 60) * (1920 + 20 + 8 + 20) * 60 / 1000,
 	.hdisplay = 1080,
 	.hsync_start = 1080 + 60,
@@ -164,7 +151,9 @@ static const struct drm_display_mode synaptics_td4328_mode = {
 static int synaptics_td4328_get_modes(struct drm_panel *panel,
 				      struct drm_connector *connector)
 {
-	return drm_connector_helper_get_modes_fixed(connector, &synaptics_td4328_mode);
+	struct synaptics_td4328 *ctx = to_synaptics_td4328(panel);
+
+	return drm_connector_helper_get_modes_fixed(connector, ctx->desc->mode);
 }
 
 static enum drm_panel_orientation
@@ -182,6 +171,36 @@ static const struct drm_panel_funcs synaptics_td4328_panel_funcs = {
 	.get_orientation = synaptics_td4328_get_orientation,
 };
 
+static int odin_m0_get_resources(struct synaptics_td4328 *ctx)
+{
+	struct device *dev = &ctx->dsi->dev;
+	int ret;
+
+	ctx->supplies[0].supply = "vddio";
+	ctx->supplies[1].supply = "vddpos";
+	ctx->supplies[2].supply = "vddneg";
+	ret = devm_regulator_bulk_get(dev, ARRAY_SIZE(ctx->supplies), ctx->supplies);
+	if (ret)
+		return dev_err_probe(dev, ret, "Failed to get regulators\n");
+
+	ctx->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
+	if (IS_ERR(ctx->reset_gpio))
+		return dev_err_probe(dev, PTR_ERR(ctx->reset_gpio),
+				     "Failed to get reset-gpios\n");
+
+	ctx->enable_gpio = devm_gpiod_get(dev, "enable", GPIOD_OUT_LOW);
+	if (IS_ERR(ctx->enable_gpio))
+		return dev_err_probe(dev, PTR_ERR(ctx->enable_gpio),
+				     "Failed to get enable-gpios\n");
+
+	return 0;
+}
+
+static void synaptics_td4328_panel_remove(void *data)
+{
+	drm_panel_remove(data);
+}
+
 static int synaptics_td4328_probe(struct mipi_dsi_device *dsi)
 {
 	struct device *dev = &dsi->dev;
@@ -194,42 +213,21 @@ static int synaptics_td4328_probe(struct mipi_dsi_device *dsi)
 	if (IS_ERR(ctx))
 		return PTR_ERR(ctx);
 
+	ctx->desc = of_device_get_match_data(dev);
+	ctx->dsi = dsi;
+	mipi_dsi_set_drvdata(dsi, ctx);
+
 	ret = of_drm_get_panel_orientation(dev->of_node, &ctx->orientation);
 	if (ret)
 		return dev_err_probe(dev, ret, "Failed to get orientation\n");
 
-	ctx->vddio = devm_regulator_get(dev, "vddio");
-	if (IS_ERR(ctx->vddio))
-		return dev_err_probe(dev, PTR_ERR(ctx->vddio),
-				     "Failed to get vddio regulator\n");
-
-	ctx->vddpos = devm_regulator_get(dev, "vddpos");
-	if (IS_ERR(ctx->vddpos))
-		return dev_err_probe(dev, PTR_ERR(ctx->vddpos),
-				     "Failed to get vddpos regulator\n");
-
-	ctx->vddneg = devm_regulator_get(dev, "vddneg");
-	if (IS_ERR(ctx->vddneg))
-		return dev_err_probe(dev, PTR_ERR(ctx->vddneg),
-				     "Failed to get vddneg regulator\n");
-
-	ctx->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
-	if (IS_ERR(ctx->reset_gpio))
-		return dev_err_probe(dev, PTR_ERR(ctx->reset_gpio),
-				     "Failed to get reset-gpios\n");
-
-	ctx->enable_gpio = devm_gpiod_get(dev, "enable", GPIOD_OUT_LOW);
-	if (IS_ERR(ctx->enable_gpio))
-		return dev_err_probe(dev, PTR_ERR(ctx->enable_gpio),
-				     "Failed to get enable-gpios\n");
-
-	ctx->dsi = dsi;
-	mipi_dsi_set_drvdata(dsi, ctx);
+	ret = ctx->desc->get_resources(ctx);
+	if (ret)
+		return ret;
 
 	dsi->lanes = 4;
 	dsi->format = MIPI_DSI_FMT_RGB888;
-	dsi->mode_flags = MIPI_DSI_MODE_NO_EOT_PACKET |
-			  MIPI_DSI_CLOCK_NON_CONTINUOUS;
+	dsi->mode_flags = ctx->desc->mode_flags;
 
 	ctx->panel.prepare_prev_first = true;
 
@@ -239,51 +237,94 @@ static int synaptics_td4328_probe(struct mipi_dsi_device *dsi)
 
 	drm_panel_add(&ctx->panel);
 
-	ret = mipi_dsi_attach(dsi);
-	if (ret < 0) {
-		drm_panel_remove(&ctx->panel);
+	ret = devm_add_action_or_reset(dev, synaptics_td4328_panel_remove, &ctx->panel);
+	if (ret)
+		return ret;
+
+	ret = devm_mipi_dsi_attach(dev, dsi);
+	if (ret < 0)
 		return dev_err_probe(dev, ret, "Failed to attach to DSI host\n");
-	}
 
 	return 0;
 }
 
-static void synaptics_td4328_remove(struct mipi_dsi_device *dsi)
+static void odin_m0_init_sequence(struct mipi_dsi_multi_context *dsi_ctx)
 {
-	struct synaptics_td4328 *ctx = mipi_dsi_get_drvdata(dsi);
-	int ret;
-
-	ret = mipi_dsi_detach(dsi);
-	if (ret < 0)
-		dev_err(&dsi->dev, "Failed to detach from DSI host: %d\n", ret);
-
-	drm_panel_remove(&ctx->panel);
+	mipi_dsi_generic_write_seq_multi(dsi_ctx, 0xb0, 0x00);
+	mipi_dsi_generic_write_seq_multi(dsi_ctx, 0xc2,
+					 0x01, 0xf7, 0x80, 0x08, 0x68, 0x08,
+					 0x0c, 0x10, 0x00, 0x08, 0x70, 0x00,
+					 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+					 0x03, 0x83, 0x00, 0x00, 0x00);
+	mipi_dsi_generic_write_seq_multi(dsi_ctx, 0xd6, 0x01);
+	mipi_dsi_generic_write_seq_multi(dsi_ctx, 0xb0, 0x03);
+	mipi_dsi_dcs_set_column_address_multi(dsi_ctx, 0x0000, 0x0437);
+	mipi_dsi_dcs_set_page_address_multi(dsi_ctx, 0x0000, 0x077f);
+	mipi_dsi_dcs_set_tear_on_multi(dsi_ctx, MIPI_DSI_DCS_TEAR_MODE_VBLANK);
+	mipi_dsi_dcs_exit_sleep_mode_multi(dsi_ctx);
+	mipi_dsi_msleep(dsi_ctx, 150);
+	mipi_dsi_dcs_set_display_on_multi(dsi_ctx);
+	mipi_dsi_msleep(dsi_ctx, 50);
 }
 
-static const u8 odin_m0_c2[TD4328_C2_SIZE] = {
-	0xc2, 0x01, 0xf7, 0x80, 0x08, 0x68, 0x08,
-	0x0c, 0x10, 0x00, 0x08, 0x70, 0x00,
-	0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-	0x03, 0x83, 0x00, 0x00, 0x00,
+static void odin_m0_off_sequence(struct mipi_dsi_multi_context *dsi_ctx)
+{
+	mipi_dsi_dcs_set_display_off_multi(dsi_ctx);
+	mipi_dsi_usleep_range(dsi_ctx, 5000, 6000);
+	mipi_dsi_dcs_enter_sleep_mode_multi(dsi_ctx);
+	mipi_dsi_msleep(dsi_ctx, 83);
+}
+
+static const struct synaptics_td4328_panel_desc odin_m0_desc = {
+	.mode = &odin_m0_mode,
+	.mode_flags = MIPI_DSI_MODE_NO_EOT_PACKET | MIPI_DSI_CLOCK_NON_CONTINUOUS,
+	.get_resources = odin_m0_get_resources,
+	.power_on = odin_m0_power_on,
+	.power_off = odin_m0_power_off,
+	.reset = odin_m0_reset,
+	.init_sequence = odin_m0_init_sequence,
+	.off_sequence = odin_m0_off_sequence,
 };
 
-static const u8 odin_m2_c2[TD4328_C2_SIZE] = {
-	0xc2, 0x01, 0xf7, 0x80, 0x04, 0x68, 0x08,
-	0x09, 0x10, 0x00, 0x08, 0x30, 0x00,
-	0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-	0x02, 0x80, 0x00, 0x00, 0x00,
+static void odin_m2_init_sequence(struct mipi_dsi_multi_context *dsi_ctx)
+{
+	mipi_dsi_generic_write_seq_multi(dsi_ctx, 0xb0, 0x00);
+	mipi_dsi_generic_write_seq_multi(dsi_ctx, 0xc2,
+					 0x01, 0xf7, 0x80, 0x04, 0x68, 0x08,
+					 0x09, 0x10, 0x00, 0x08, 0x30, 0x00,
+					 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+					 0x02, 0x80, 0x00, 0x00, 0x00);
+	mipi_dsi_generic_write_seq_multi(dsi_ctx, 0xd6, 0x01);
+	mipi_dsi_generic_write_seq_multi(dsi_ctx, 0xb0, 0x03);
+	mipi_dsi_dcs_set_column_address_multi(dsi_ctx, 0x0000, 0x0437);
+	mipi_dsi_dcs_set_page_address_multi(dsi_ctx, 0x0000, 0x077f);
+	mipi_dsi_dcs_set_tear_on_multi(dsi_ctx, MIPI_DSI_DCS_TEAR_MODE_VBLANK);
+	mipi_dsi_dcs_exit_sleep_mode_multi(dsi_ctx);
+	mipi_dsi_msleep(dsi_ctx, 150);
+	mipi_dsi_dcs_set_display_on_multi(dsi_ctx);
+	mipi_dsi_msleep(dsi_ctx, 50);
+}
+
+static const struct synaptics_td4328_panel_desc odin_m2_desc = {
+	.mode = &odin_m0_mode,
+	.mode_flags = MIPI_DSI_MODE_NO_EOT_PACKET | MIPI_DSI_CLOCK_NON_CONTINUOUS,
+	.get_resources = odin_m0_get_resources,
+	.power_on = odin_m0_power_on,
+	.power_off = odin_m0_power_off,
+	.reset = odin_m0_reset,
+	.init_sequence = odin_m2_init_sequence,
+	.off_sequence = odin_m0_off_sequence,
 };
 
 static const struct of_device_id synaptics_td4328_of_match[] = {
-	{ .compatible = "ayn,odin-m0-panel", .data = odin_m0_c2 },
-	{ .compatible = "ayn,odin-m2-panel", .data = odin_m2_c2 },
+	{ .compatible = "ayn,odin-m0-panel", .data = &odin_m0_desc },
+	{ .compatible = "ayn,odin-m2-panel", .data = &odin_m2_desc },
 	{ /* sentinel */ }
 };
 MODULE_DEVICE_TABLE(of, synaptics_td4328_of_match);
 
 static struct mipi_dsi_driver synaptics_td4328_driver = {
 	.probe = synaptics_td4328_probe,
-	.remove = synaptics_td4328_remove,
 	.driver = {
 		.name = "panel-synaptics-td4328",
 		.of_match_table = synaptics_td4328_of_match,
@@ -291,6 +332,6 @@ static struct mipi_dsi_driver synaptics_td4328_driver = {
 };
 module_mipi_dsi_driver(synaptics_td4328_driver);
 
-MODULE_AUTHOR("linux-mdss-dsi-panel-driver-generator <fix@me>"); // FIXME
+MODULE_AUTHOR("Anton Bambura <jenneron@protonmail.com>");
 MODULE_DESCRIPTION("DRM driver for Synaptics TD4328 cmd mode dsi panel without DSC");
 MODULE_LICENSE("GPL");
