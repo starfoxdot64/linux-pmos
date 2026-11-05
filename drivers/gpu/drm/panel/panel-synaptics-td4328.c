@@ -15,6 +15,8 @@
 #include <drm/drm_panel.h>
 #include <drm/drm_probe_helper.h>
 
+#define TD4328_C2_SIZE 24
+
 struct synaptics_td4328 {
 	struct drm_panel panel;
 	struct mipi_dsi_device *dsi;
@@ -48,18 +50,9 @@ static int synaptics_td4328_on(struct synaptics_td4328 *ctx)
 	ctx->dsi->mode_flags |= MIPI_DSI_MODE_LPM;
 
 	mipi_dsi_generic_write_seq_multi(&dsi_ctx, 0xb0, 0x00);
-	if (of_device_is_compatible(ctx->dsi->dev.of_node, "ayn,odin-m0-panel"))
-		mipi_dsi_generic_write_seq_multi(&dsi_ctx, 0xc2,
-						 0x01, 0xf7, 0x80, 0x08, 0x68, 0x08,
-						 0x0c, 0x10, 0x00, 0x08, 0x70, 0x00,
-						 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-						 0x03, 0x83, 0x00, 0x00, 0x00);
-	else if (of_device_is_compatible(ctx->dsi->dev.of_node, "ayn,odin-m2-panel"))
-		mipi_dsi_generic_write_seq_multi(&dsi_ctx, 0xc2,
-						 0x01, 0xf7, 0x80, 0x04, 0x68, 0x08,
-						 0x09, 0x10, 0x00, 0x08, 0x30, 0x00,
-						 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-						 0x02, 0x80, 0x00, 0x00, 0x00);
+	mipi_dsi_generic_write_multi(&dsi_ctx,
+				     of_device_get_match_data(&ctx->dsi->dev),
+				     TD4328_C2_SIZE);
 	mipi_dsi_generic_write_seq_multi(&dsi_ctx, 0xd6, 0x01);
 	mipi_dsi_generic_write_seq_multi(&dsi_ctx, 0xb0, 0x03);
 	mipi_dsi_dcs_set_column_address_multi(&dsi_ctx, 0x0000, 0x0437);
@@ -267,9 +260,23 @@ static void synaptics_td4328_remove(struct mipi_dsi_device *dsi)
 	drm_panel_remove(&ctx->panel);
 }
 
+static const u8 odin_m0_c2[TD4328_C2_SIZE] = {
+	0xc2, 0x01, 0xf7, 0x80, 0x08, 0x68, 0x08,
+	0x0c, 0x10, 0x00, 0x08, 0x70, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x03, 0x83, 0x00, 0x00, 0x00,
+};
+
+static const u8 odin_m2_c2[TD4328_C2_SIZE] = {
+	0xc2, 0x01, 0xf7, 0x80, 0x04, 0x68, 0x08,
+	0x09, 0x10, 0x00, 0x08, 0x30, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x02, 0x80, 0x00, 0x00, 0x00,
+};
+
 static const struct of_device_id synaptics_td4328_of_match[] = {
-	{ .compatible = "ayn,odin-m0-panel" },
-	{ .compatible = "ayn,odin-m2-panel" },
+	{ .compatible = "ayn,odin-m0-panel", .data = odin_m0_c2 },
+	{ .compatible = "ayn,odin-m2-panel", .data = odin_m2_c2 },
 	{ /* sentinel */ }
 };
 MODULE_DEVICE_TABLE(of, synaptics_td4328_of_match);
